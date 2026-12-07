@@ -2,22 +2,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 
-/// Müze ziyareti için interaktif sesli/metinli küratör rehberi oynatıcısı.
-class CuratorAudioGuideCard extends StatefulWidget {
+/// Müze ziyareti için metinli küratör durakları ve otomatik ilerleme.
+class CuratorNotesCard extends StatefulWidget {
   final List<String> stops;
   final String artworkTitle;
 
-  const CuratorAudioGuideCard({
+  const CuratorNotesCard({
     super.key,
     required this.stops,
     required this.artworkTitle,
   });
 
   @override
-  State<CuratorAudioGuideCard> createState() => _CuratorAudioGuideCardState();
+  State<CuratorNotesCard> createState() => _CuratorNotesCardState();
 }
 
-class _CuratorAudioGuideCardState extends State<CuratorAudioGuideCard> {
+class _CuratorNotesCardState extends State<CuratorNotesCard> {
   static const int _stopDurationSeconds = 15;
 
   int _activeIndex = 0;
@@ -90,7 +90,7 @@ class _CuratorAudioGuideCardState extends State<CuratorAudioGuideCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Sesli Küratör Rehberi • Durak ${_activeIndex + 1}/${widget.stops.length}',
+                    'Küratör Notları • Durak ${_activeIndex + 1}/${widget.stops.length}',
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
@@ -126,7 +126,10 @@ class _CuratorAudioGuideCardState extends State<CuratorAudioGuideCard> {
               children: [
                 IconButton(
                   tooltip: 'Önceki Durak',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   onPressed: _activeIndex > 0
                       ? () => _selectStop(_activeIndex - 1)
                       : null,
@@ -148,7 +151,10 @@ class _CuratorAudioGuideCardState extends State<CuratorAudioGuideCard> {
                 const SizedBox(width: 8),
                 IconButton(
                   tooltip: 'Sonraki Durak',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   onPressed: _activeIndex + 1 < widget.stops.length
                       ? () => _selectStop(_activeIndex + 1)
                       : null,

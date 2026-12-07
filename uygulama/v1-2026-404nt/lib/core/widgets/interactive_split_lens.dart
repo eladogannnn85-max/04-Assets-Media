@@ -1,21 +1,17 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../utils/decode_calculator.dart';
 
-/// 4K ham bitmap ile cacheWidth kullanılarak optimize edilmiş görsel arasındaki
-/// piksel kalitesi ve RAM tüketimi farkını canlı kıyaslayan kaydırıcı lens.
+/// Aynı varlığı tam boyutta ve hedef piksel genişliğinde karşılaştırır.
 class InteractiveSplitLens extends StatefulWidget {
-  final String fullImageUrl;
-  final String thumbImageUrl;
+  final String imageAsset;
   final int originalWidthPx;
   final int originalHeightPx;
   final double height;
 
   const InteractiveSplitLens({
     super.key,
-    required this.fullImageUrl,
-    required this.thumbImageUrl,
+    required this.imageAsset,
     this.originalWidthPx = 3840,
     this.originalHeightPx = 2560,
     this.height = 330,
@@ -37,7 +33,10 @@ class _InteractiveSplitLensState extends State<InteractiveSplitLens> {
         builder: (context, constraints) {
           final totalWidth = constraints.maxWidth;
           final dividerX = (totalWidth * _splitRatio).clamp(0.0, totalWidth);
-          final targetWidthPx = (totalWidth * dpr).round().clamp(1, 4096);
+          final targetWidthPx = (totalWidth * dpr).round().clamp(
+            1,
+            widget.originalWidthPx,
+          );
 
           final rawBytes = DecodeCalculator.calculateRawRamBytes(
             pixelWidth: widget.originalWidthPx,
@@ -56,8 +55,10 @@ class _InteractiveSplitLensState extends State<InteractiveSplitLens> {
           return GestureDetector(
             onHorizontalDragUpdate: (details) {
               setState(() {
-                _splitRatio =
-                    (details.localPosition.dx / totalWidth).clamp(0.05, 0.95);
+                _splitRatio = (details.localPosition.dx / totalWidth).clamp(
+                  0.05,
+                  0.95,
+                );
               });
             },
             child: Container(
@@ -68,21 +69,18 @@ class _InteractiveSplitLensState extends State<InteractiveSplitLens> {
                 children: [
                   // 1. SAĞ TARAF: Optimize Edilmiş Görsel (Hedef fiziksel genişlikte decode)
                   Positioned.fill(
-                    child: CachedNetworkImage(
-                      imageUrl: widget.thumbImageUrl,
+                    child: Image.asset(
+                      widget.imageAsset,
                       fit: BoxFit.cover,
-                      memCacheWidth: targetWidthPx,
-                      placeholder: (context, url) => const Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.primaryGold,
-                        ),
-                      ),
-                      errorWidget: (context, url, error) =>
-                          _buildOfflineFallback(),
+                      cacheWidth: targetWidthPx < widget.originalWidthPx
+                          ? targetWidthPx
+                          : null,
+                      errorBuilder: (context, url, error) =>
+                          _buildImageFallback(),
                     ),
                   ),
 
-                  // 2. SOL TARAF: Ham 4K Görsel (Maskelenmiş Üst Katman)
+                  // 2. SOL TARAF: Tam boyut Görsel (Maskelenmiş Üst Katman)
                   Positioned(
                     left: 0,
                     top: 0,
@@ -93,16 +91,11 @@ class _InteractiveSplitLensState extends State<InteractiveSplitLens> {
                         alignment: Alignment.centerLeft,
                         minWidth: totalWidth,
                         maxWidth: totalWidth,
-                        child: CachedNetworkImage(
-                          imageUrl: widget.fullImageUrl,
+                        child: Image.asset(
+                          widget.imageAsset,
                           fit: BoxFit.cover,
-                          placeholder: (context, url) => const Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.statusDanger,
-                            ),
-                          ),
-                          errorWidget: (context, url, error) =>
-                              _buildOfflineFallback(),
+                          errorBuilder: (context, url, error) =>
+                              _buildImageFallback(),
                         ),
                       ),
                     ),
@@ -141,14 +134,15 @@ class _InteractiveSplitLensState extends State<InteractiveSplitLens> {
                     ),
                   ),
 
-                  // 4. SOL ROZET: Dinamik Ham 4K RAM
+                  // 4. SOL ROZET: Dinamik Tam boyut RAM
                   Positioned(
                     top: 12,
                     left: 12,
                     child: _buildBadge(
                       icon: Icons.warning_amber_rounded,
                       color: AppColors.statusDanger,
-                      label: 'HAM 4K (${DecodeCalculator.formatBytes(rawBytes)})',
+                      label:
+                          'TAM BOYUT (${DecodeCalculator.formatBytes(rawBytes)})',
                     ),
                   ),
 
@@ -200,17 +194,21 @@ class _InteractiveSplitLensState extends State<InteractiveSplitLens> {
     );
   }
 
-  Widget _buildOfflineFallback() {
+  Widget _buildImageFallback() {
     return Container(
       color: AppColors.surface,
       child: const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.wifi_off_rounded, color: AppColors.statusWarning, size: 30),
+            Icon(
+              Icons.broken_image_outlined,
+              color: AppColors.statusWarning,
+              size: 30,
+            ),
             SizedBox(height: 6),
             Text(
-              'Görsel Çevrimdışı Önbellekte Bulunamadı',
+              'Paket görseli yüklenemedi',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
             ),
           ],

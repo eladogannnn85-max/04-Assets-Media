@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
 import '../../../core/constants/app_colors.dart';
 
 /// Ders Konusu:
@@ -27,7 +28,9 @@ final Uint8List _kTransparentImage = base64Decode(
 );
 
 class ImageLoadingLabCard extends StatefulWidget {
-  const ImageLoadingLabCard({super.key});
+  final bool isOffline;
+
+  const ImageLoadingLabCard({super.key, this.isOffline = false});
 
   @override
   State<ImageLoadingLabCard> createState() => _ImageLoadingLabCardState();
@@ -38,7 +41,7 @@ class _ImageLoadingLabCardState extends State<ImageLoadingLabCard> {
   int _reloadTick = 0;
 
   static const String _sampleArtUrl =
-      'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?q=80&w=600&auto=format&fit=crop';
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF.jpg/960px-Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF.jpg';
   static const String _sampleGifUrl =
       'https://docs.flutter.dev/assets/images/dash/dash-fainting.gif';
 
@@ -115,67 +118,82 @@ class _ImageLoadingLabCardState extends State<ImageLoadingLabCard> {
   }
 
   Widget _buildPreview() {
-    final uniqueUrl = '$_sampleArtUrl&demo=$_reloadTick';
+    if (widget.isOffline) {
+      return _fallback('Taş Duvar açık • Paket görseli');
+    }
+    final uniqueUrl = '$_sampleArtUrl?demo=$_reloadTick';
 
     return switch (_mode) {
       ImageLoadDemoMode.networkDirect => Image.network(
-          uniqueUrl,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _fallback(),
-        ),
+        uniqueUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) =>
+            _fallback('Ağ görseli yüklenemedi • Paket görseli'),
+      ),
       ImageLoadDemoMode.fadeMemory => Stack(
-          fit: StackFit.expand,
-          children: [
-            const Center(
-              child: CircularProgressIndicator(color: AppColors.primaryGold),
-            ),
-            FadeInImage.memoryNetwork(
-              placeholder: _kTransparentImage,
-              image: uniqueUrl,
-              fit: BoxFit.cover,
-              imageErrorBuilder: (_, _, _) => _fallback(),
-            ),
-          ],
-        ),
-      ImageLoadDemoMode.fadeAsset => FadeInImage.assetNetwork(
-          placeholder: 'assets/images/museum_badge.png',
-          image: uniqueUrl,
-          fit: BoxFit.cover,
-          imageErrorBuilder: (_, _, _) => _fallback(),
-        ),
-      ImageLoadDemoMode.animatedGif => Image.network(
-          _sampleGifUrl,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => _fallback(),
-        ),
-      ImageLoadDemoMode.cachedNetwork => CachedNetworkImage(
-          imageUrl: _sampleArtUrl,
-          memCacheWidth: 420,
-          fit: BoxFit.cover,
-          placeholder: (_, _) => const Center(
+        fit: StackFit.expand,
+        children: [
+          const Center(
             child: CircularProgressIndicator(color: AppColors.primaryGold),
           ),
-          errorWidget: (_, _, _) => _fallback(),
+          FadeInImage.memoryNetwork(
+            placeholder: _kTransparentImage,
+            image: uniqueUrl,
+            fit: BoxFit.cover,
+            imageErrorBuilder: (_, _, _) =>
+                _fallback('Ağ görseli yüklenemedi • Paket görseli'),
+          ),
+        ],
+      ),
+      ImageLoadDemoMode.fadeAsset => FadeInImage.assetNetwork(
+        placeholder: 'assets/images/museum_badge.png',
+        image: uniqueUrl,
+        fit: BoxFit.cover,
+        imageErrorBuilder: (_, _, _) =>
+            _fallback('Ağ görseli yüklenemedi • Paket görseli'),
+      ),
+      ImageLoadDemoMode.animatedGif => Image.network(
+        _sampleGifUrl,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) =>
+            _fallback('Ağ görseli yüklenemedi • Paket görseli'),
+      ),
+      ImageLoadDemoMode.cachedNetwork => CachedNetworkImage(
+        imageUrl: _sampleArtUrl,
+        memCacheWidth: 420,
+        fit: BoxFit.cover,
+        placeholder: (_, _) => Shimmer.fromColors(
+          baseColor: AppColors.surface,
+          highlightColor: AppColors.surfaceCard,
+          child: const ColoredBox(color: Colors.white),
         ),
+        errorWidget: (_, _, _) =>
+            _fallback('Ağ görseli yüklenemedi • Paket görseli'),
+      ),
     };
   }
 
-  Widget _fallback() {
-    return Container(
-      color: AppColors.surface,
-      child: const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.wifi_off_rounded, color: AppColors.statusWarning),
-            SizedBox(height: 6),
-            Text(
-              'Ağ bağlantısı olmadan yüklenemedi',
-              style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-            ),
-          ],
+  Widget _fallback(String label) {
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          'assets/artworks/mona_lisa.jpg',
+          fit: BoxFit.contain,
+          cacheWidth: 420,
         ),
-      ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: ColoredBox(
+            color: AppColors.surface,
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Text(label, textAlign: TextAlign.center),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -190,7 +208,7 @@ class _ImageLoadingLabCardState extends State<ImageLoadingLabCard> {
       ImageLoadDemoMode.animatedGif =>
         'Image.network() Bonus: Flutter yerleşik Image widget\'ı hareketli GIF ve WebP formatlarını doğrudan oynatır.',
       ImageLoadDemoMode.cachedNetwork =>
-        'CachedNetworkImage: Yerel disk önbelleği + memCacheWidth ile ağ kopsa dahi anında yükleme sağlar.',
+        'CachedNetworkImage: Desteklenen platformlarda indirilen görseli önbelleğe alır. Yükleme hatasında paket görseli gösterilir.',
     };
   }
 }

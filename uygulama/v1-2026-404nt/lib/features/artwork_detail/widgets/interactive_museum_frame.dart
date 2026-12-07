@@ -1,18 +1,17 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 
 /// Fitzwilliam Museum (fitz-flutter-app) 3B sergi sunumundan ilham alan
 /// dokunmatik perspektif eğimli ve dinamik galeri spot ışıklı müze çerçevesi.
 class InteractiveMuseumFrame extends StatefulWidget {
-  final String imageUrl;
+  final String imageAsset;
   final int targetCacheWidth;
   final String title;
   final double height;
 
   const InteractiveMuseumFrame({
     super.key,
-    required this.imageUrl,
+    required this.imageAsset,
     required this.targetCacheWidth,
     required this.title,
     this.height = 330,
@@ -87,18 +86,13 @@ class _InteractiveMuseumFrameState extends State<InteractiveMuseumFrame> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
-                    child: CachedNetworkImage(
-                      imageUrl: widget.imageUrl,
-                      memCacheWidth: widget.targetCacheWidth,
+                    child: Image.asset(
+                      widget.imageAsset,
+                      cacheWidth: widget.targetCacheWidth,
                       fit: BoxFit.contain,
-                      placeholder: (_, _) => const Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.primaryGold,
-                        ),
-                      ),
-                      errorWidget: (_, _, _) => const Center(
+                      errorBuilder: (_, _, _) => const Center(
                         child: Icon(
-                          Icons.wifi_off_rounded,
+                          Icons.broken_image_outlined,
                           color: AppColors.statusWarning,
                           size: 32,
                         ),

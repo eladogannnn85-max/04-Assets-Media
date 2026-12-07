@@ -14,11 +14,11 @@ enum GallerySortOption {
 /// Wonderous mimarisindeki hafif ChangeNotifier desenini izler.
 class AppTelemetryController extends ChangeNotifier {
   bool _isOptimizedMode = true;
-  bool _isSimulatedOffline = false;
+  bool _isOffline = false;
   bool _isXRayMode = true;
   bool _invertOversizedImages = false;
-  bool _limitDiskCache = true;
 
+  bool _disposed = false;
   int _activeHardwareDecoders = 0;
   int _leakedGhostSessions = 0;
   int _cacheRevision = 0;
@@ -32,17 +32,18 @@ class AppTelemetryController extends ChangeNotifier {
   final Set<String> _favoriteIds = <String>{};
 
   // Canlı ImageCache anlık ölçümü (PaintingBinding üzerinden güncellenir)
-  int get imageCacheBytes => PaintingBinding.instance.imageCache.currentSizeBytes;
-  int get imageCacheMaxBytes => PaintingBinding.instance.imageCache.maximumSizeBytes;
+  int get imageCacheBytes =>
+      PaintingBinding.instance.imageCache.currentSizeBytes;
+  int get imageCacheMaxBytes =>
+      PaintingBinding.instance.imageCache.maximumSizeBytes;
   int get imageCacheCount => PaintingBinding.instance.imageCache.currentSize;
   int get imageCacheMaxCount => PaintingBinding.instance.imageCache.maximumSize;
   int get liveImageCount => PaintingBinding.instance.imageCache.liveImageCount;
 
   bool get isOptimizedMode => _isOptimizedMode;
-  bool get isSimulatedOffline => _isSimulatedOffline;
+  bool get isOffline => _isOffline;
   bool get isXRayMode => _isXRayMode;
   bool get invertOversizedImages => _invertOversizedImages;
-  bool get limitDiskCache => _limitDiskCache;
 
   int get activeHardwareDecoders => _activeHardwareDecoders;
   int get leakedGhostSessions => _leakedGhostSessions;
@@ -125,9 +126,9 @@ class AppTelemetryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSimulatedOffline(bool value) {
-    if (_isSimulatedOffline == value) return;
-    _isSimulatedOffline = value;
+  void setOffline(bool value) {
+    if (_isOffline == value) return;
+    _isOffline = value;
     notifyListeners();
   }
 
@@ -144,12 +145,6 @@ class AppTelemetryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setLimitDiskCache(bool value) {
-    if (_limitDiskCache == value) return;
-    _limitDiskCache = value;
-    notifyListeners();
-  }
-
   void registerVideoDecoderOpened() {
     _activeHardwareDecoders++;
     notifyListeners();
@@ -159,6 +154,10 @@ class AppTelemetryController extends ChangeNotifier {
     required bool leaked,
     VoidCallback? leakedDisposer,
   }) {
+    if (_disposed) {
+      leakedDisposer?.call();
+      return;
+    }
     if (_activeHardwareDecoders > 0) {
       _activeHardwareDecoders--;
     }
@@ -182,6 +181,7 @@ class AppTelemetryController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     for (final disposeLeaked in _leakedDisposers) {
       disposeLeaked();
     }

@@ -1,7 +1,5 @@
 import 'dart:math' as math;
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:shimmer/shimmer.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/decode_calculator.dart';
 import '../../../core/widgets/forensics_hud.dart';
@@ -13,9 +11,7 @@ class ArtworkCard extends StatefulWidget {
   final Artwork artwork;
   final double? cardWidth;
   final bool isOptimizedMode;
-  final bool isSimulatedOffline;
   final bool isXRayMode;
-  final bool limitDiskCache;
   final int cacheRevision;
   final bool isFavorite;
   final VoidCallback onTap;
@@ -27,9 +23,7 @@ class ArtworkCard extends StatefulWidget {
     required this.artwork,
     this.cardWidth,
     required this.isOptimizedMode,
-    required this.isSimulatedOffline,
     this.isXRayMode = true,
-    this.limitDiskCache = true,
     this.cacheRevision = 0,
     this.isFavorite = false,
     required this.onTap,
@@ -56,22 +50,25 @@ class _ArtworkCardState extends State<ArtworkCard>
       duration: const Duration(milliseconds: 500),
     );
 
-    _flipAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _flipController, curve: Curves.easeInOutCubic),
-    )..addListener(() {
-        if (_flipAnimation.value >= 0.5 && !_isBackVisible) {
-          setState(() => _isBackVisible = true);
-        } else if (_flipAnimation.value < 0.5 && _isBackVisible) {
-          setState(() => _isBackVisible = false);
-        }
-      });
+    _flipAnimation =
+        Tween<double>(begin: 0.0, end: 1.0).animate(
+          CurvedAnimation(
+            parent: _flipController,
+            curve: Curves.easeInOutCubic,
+          ),
+        )..addListener(() {
+          if (_flipAnimation.value >= 0.5 && !_isBackVisible) {
+            setState(() => _isBackVisible = true);
+          } else if (_flipAnimation.value < 0.5 && _isBackVisible) {
+            setState(() => _isBackVisible = false);
+          }
+        });
   }
 
   @override
   void didUpdateWidget(covariant ArtworkCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isOptimizedMode != widget.isOptimizedMode ||
-        oldWidget.limitDiskCache != widget.limitDiskCache ||
         oldWidget.cacheRevision != widget.cacheRevision ||
         oldWidget.artwork.id != widget.artwork.id) {
       _notifiedImageResolved = false;
@@ -124,17 +121,16 @@ class _ArtworkCardState extends State<ArtworkCard>
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final cardWidthLogical =
         widget.cardWidth ?? (MediaQuery.sizeOf(context).width - 36) / 2;
-    final targetDecodeWidthPx = (cardWidthLogical * dpr).round().clamp(1, 4096);
-
-    final imageUrl = widget.isOptimizedMode
-        ? widget.artwork.thumbUrl
-        : widget.artwork.fullImageUrl;
+    final targetDecodeWidthPx = (cardWidthLogical * dpr).round().clamp(
+      1,
+      widget.artwork.originalWidthPx,
+    );
 
     final borderColor = !widget.isXRayMode
         ? AppColors.border
         : (widget.isOptimizedMode
-            ? AppColors.border
-            : AppColors.statusDanger.withValues(alpha: 0.6));
+              ? AppColors.border
+              : AppColors.statusDanger.withValues(alpha: 0.6));
 
     return GestureDetector(
       onTap: widget.onTap,
@@ -165,36 +161,28 @@ class _ArtworkCardState extends State<ArtworkCard>
                 children: [
                   Hero(
                     tag: 'artwork-${widget.artwork.id}',
-                    child: CachedNetworkImage(
+                    child: Image.asset(
+                      widget.artwork.imageAsset,
                       key: ValueKey(
-                        '${widget.artwork.id}-${widget.isOptimizedMode}-${widget.limitDiskCache}-${widget.cacheRevision}',
+                        '${widget.artwork.id}-${widget.isOptimizedMode}-${widget.cacheRevision}',
                       ),
-                      imageUrl: imageUrl,
                       fit: BoxFit.cover,
-                      memCacheWidth:
-                          widget.isOptimizedMode ? targetDecodeWidthPx : null,
-                      maxWidthDiskCache: widget.limitDiskCache ? 1200 : null,
-                      fadeInDuration: widget.isSimulatedOffline
-                          ? Duration.zero
-                          : const Duration(milliseconds: 250),
-                      imageBuilder: (context, imageProvider) {
-                        if (!_notifiedImageResolved &&
-                            widget.onImageResolved != null) {
+                      cacheWidth:
+                          widget.isOptimizedMode &&
+                              targetDecodeWidthPx <
+                                  widget.artwork.originalWidthPx
+                          ? targetDecodeWidthPx
+                          : null,
+                      frameBuilder: (context, child, frame, synchronous) {
+                        if (frame != null && !_notifiedImageResolved) {
                           _notifiedImageResolved = true;
                           WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted) {
-                              widget.onImageResolved?.call();
-                            }
+                            if (mounted) widget.onImageResolved?.call();
                           });
                         }
-                        return Image(
-                          image: imageProvider,
-                          fit: BoxFit.cover,
-                        );
+                        return child;
                       },
-                      placeholder: (context, url) => _buildShimmerPlaceholder(),
-                      errorWidget: (context, url, error) =>
-                          _buildOfflineFallback(),
+                      errorBuilder: (_, _, _) => _buildImageFallback(),
                     ),
                   ),
                   if (widget.isXRayMode) ...[
@@ -213,7 +201,7 @@ class _ArtworkCardState extends State<ArtworkCard>
                         child: Text(
                           widget.isOptimizedMode
                               ? '${targetDecodeWidthPx}px Decode'
-                              : '${widget.artwork.originalWidthPx}px Ham 4K',
+                              : '${widget.artwork.originalWidthPx}px Tam Boyut',
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
@@ -245,40 +233,6 @@ class _ArtworkCardState extends State<ArtworkCard>
                       ),
                     ),
                   ],
-                  if (widget.isSimulatedOffline)
-                    Positioned(
-                      bottom: 6,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.statusInfo.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.offline_pin_rounded,
-                              size: 10,
-                              color: Colors.white,
-                            ),
-                            SizedBox(width: 3),
-                            Text(
-                              'TAŞ DUVAR',
-                              style: TextStyle(
-                                fontSize: 8,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
                   if (!widget.isXRayMode)
                     Positioned(
                       top: 8,
@@ -366,7 +320,7 @@ class _ArtworkCardState extends State<ArtworkCard>
                 diskSizeMb: widget.artwork.diskSizeMb,
                 targetDecodeWidth: targetDecodeWidthPx,
                 isOptimizedMode: widget.isOptimizedMode,
-                isFromDiskCache: widget.isSimulatedOffline,
+                isBundledAsset: true,
               ),
           ],
         ),
@@ -378,7 +332,10 @@ class _ArtworkCardState extends State<ArtworkCard>
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final cardWidthLogical =
         widget.cardWidth ?? (MediaQuery.sizeOf(context).width - 36) / 2;
-    final targetDecodeWidthPx = (cardWidthLogical * dpr).round().clamp(1, 4096);
+    final targetDecodeWidthPx = (cardWidthLogical * dpr).round().clamp(
+      1,
+      widget.artwork.originalWidthPx,
+    );
     final rawBytes = DecodeCalculator.calculateRawRamBytes(
       pixelWidth: widget.artwork.originalWidthPx,
       pixelHeight: widget.artwork.originalHeightPx,
@@ -448,11 +405,7 @@ class _ArtworkCardState extends State<ArtworkCard>
                     DecodeCalculator.formatBytes(rawBytes),
                   ),
                   _buildReportRow('DPR:', '${dpr.toStringAsFixed(2)}x'),
-                  _buildReportRow('memCache:', '${targetDecodeWidthPx}px'),
-                  _buildReportRow(
-                    'Disk Sınırı:',
-                    widget.limitDiskCache ? '1200px Aktif' : 'Sınırsız',
-                  ),
+                  _buildReportRow('cacheWidth:', '${targetDecodeWidthPx}px'),
                 ],
               ),
             ),
@@ -506,15 +459,7 @@ class _ArtworkCardState extends State<ArtworkCard>
     );
   }
 
-  Widget _buildShimmerPlaceholder() {
-    return Shimmer.fromColors(
-      baseColor: const Color(0xFF222631),
-      highlightColor: const Color(0xFF2E3444),
-      child: Container(color: Colors.black),
-    );
-  }
-
-  Widget _buildOfflineFallback() {
+  Widget _buildImageFallback() {
     return Container(
       color: AppColors.surface,
       child: const Center(
@@ -522,13 +467,13 @@ class _ArtworkCardState extends State<ArtworkCard>
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.wifi_off_rounded,
+              Icons.broken_image_outlined,
               color: AppColors.statusWarning,
               size: 28,
             ),
             SizedBox(height: 4),
             Text(
-              'Çevrimdışı (Taş Duvar)',
+              'Görsel yüklenemedi',
               style: TextStyle(color: AppColors.textMuted, fontSize: 9),
             ),
           ],

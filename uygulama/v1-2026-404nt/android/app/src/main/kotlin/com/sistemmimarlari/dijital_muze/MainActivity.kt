@@ -18,9 +18,16 @@ class MainActivity : FlutterActivity() {
                     try {
                         val loader = FlutterInjector.instance().flutterLoader()
                         val key = loader.getLookupKeyForAsset(assetPath)
-                        val fd = assets.openFd(key)
-                        val length = fd.length
-                        fd.close()
+                        val length = assets.open(key).use { input ->
+                            val buffer = ByteArray(8192)
+                            var total = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                total += read
+                            }
+                            total
+                        }
                         result.success(
                             mapOf(
                                 "platform" to "Android (AssetManager)",

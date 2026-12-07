@@ -1,11 +1,14 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/state/app_telemetry_controller.dart';
 import '../../../core/widgets/interactive_split_lens.dart';
 import '../../gallery/models/artwork.dart';
-import '../widgets/curator_audio_guide_card.dart';
+import '../widgets/curator_notes_card.dart';
 import '../widgets/hardware_codec_matrix.dart';
 import '../widgets/interactive_museum_frame.dart';
 
@@ -29,7 +32,8 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
   late final bool _ownsController;
 
   VideoPlayerController? _videoController;
-  Future<void>? _initializeVideoPlayerFuture;
+  bool _videoSessionRegistered = false;
+  bool _videoLoading = false;
   bool _isVideoPlaying = false;
   bool _simulateLeakOnExit = false;
   String? _videoError;
@@ -43,34 +47,60 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
     _controller = widget.telemetryController ?? AppTelemetryController();
 
     WidgetsBinding.instance.addObserver(this);
-    _setupVideoController();
   }
 
-  void _setupVideoController() {
-    _videoController = VideoPlayerController.networkUrl(
-      Uri.parse(widget.artwork.videoUrl),
-    );
+  bool get _supportsVideo =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _controller.registerVideoDecoderOpened();
-      }
+  Future<void> _loadVideo() async {
+    if (_videoController != null) return;
+    final video = VideoPlayerController.asset(widget.artwork.videoAsset);
+    setState(() {
+      _videoController = video;
+      _videoError = null;
+      _videoLoading = true;
     });
+    try {
+      await video.initialize();
+      if (!mounted) return;
+      video.addListener(_handleVideoTick);
+      _videoSessionRegistered = true;
+      _controller.registerVideoDecoderOpened();
+      setState(() => _videoLoading = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _videoController = null;
+        _videoLoading = false;
+        _videoError = 'Paket videosu açılamadı. Tekrar deneyebilirsiniz.';
+      });
+      await video.dispose();
+    }
+  }
 
-    _initializeVideoPlayerFuture = _videoController!.initialize().then((_) {
-      _videoController?.setLooping(true);
-      if (mounted) {
-        setState(() {});
+  Future<void> _toggleVideo() async {
+    final video = _videoController;
+    if (video == null || !video.value.isInitialized) return;
+    setState(() => _videoError = null);
+    try {
+      if (video.value.isPlaying) {
+        await video.pause();
+      } else {
+        if (video.value.position >= video.value.duration) {
+          await video.seekTo(Duration.zero);
+        }
+        await video.play();
       }
-    }).catchError((Object error) {
+    } catch (_) {
       if (mounted) {
-        setState(() {
-          _videoError = error.toString();
-        });
+        setState(
+          () => _videoError = 'Video oynatılamadı. Tekrar deneyebilirsiniz.',
+        );
       }
-    });
-
-    _videoController!.addListener(_handleVideoTick);
+    }
   }
 
   void _handleVideoTick() {
@@ -94,24 +124,28 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _videoController?.removeListener(_handleVideoTick);
-
-    final shouldLeak = _simulateLeakOnExit;
-    final leakedController = _videoController;
-    if (!shouldLeak) {
-      leakedController?.dispose();
+    final video = _videoController;
+    video?.removeListener(_handleVideoTick);
+    final retainForDemo =
+        _simulateLeakOnExit && _videoSessionRegistered && !_ownsController;
+    if (retainForDemo) {
+      unawaited(video!.pause());
+    } else if (video != null) {
+      unawaited(video.dispose());
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _controller.registerVideoDecoderClosed(
-        leaked: shouldLeak,
-        leakedDisposer:
-            shouldLeak ? () => leakedController?.dispose() : null,
-      );
-      if (_ownsController) {
-        _controller.dispose();
-      }
-    });
+    if (_ownsController) {
+      _controller.dispose();
+    } else if (_videoSessionRegistered) {
+      scheduleMicrotask(() {
+        _controller.registerVideoDecoderClosed(
+          leaked: retainForDemo,
+          leakedDisposer: retainForDemo
+              ? () => unawaited(video!.dispose())
+              : null,
+        );
+      });
+    }
 
     super.dispose();
   }
@@ -119,8 +153,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final zoomCacheWidth =
-        (MediaQuery.sizeOf(context).width * dpr * 2).round().clamp(600, 4096);
+    final zoomCacheWidth = (MediaQuery.sizeOf(context).width * dpr * 2)
+        .round()
+        .clamp(600, 4096);
 
     return ListenableBuilder(
       listenable: _controller,
@@ -151,8 +186,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                       ? AppColors.statusDanger
                       : AppColors.textSecondary,
                 ),
-                onPressed: () =>
-                    _controller.toggleFavorite(widget.artwork.id),
+                onPressed: () => _controller.toggleFavorite(widget.artwork.id),
               ),
               IconButton(
                 tooltip: 'Tam Ekran İncele',
@@ -172,7 +206,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                   _controller.resetLeakedSessions();
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Donanım dekoder yuvaları sıfırlandı.'),
+                      content: Text(
+                        'Deney için tutulan video oturumları kapatıldı.',
+                      ),
                     ),
                   );
                 },
@@ -204,7 +240,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                       children: [
                         _buildSegmentButton(
                           0,
-                          '4K vs Decode Lensi',
+                          'Tam Boyut ve Hedef Boyut',
                           Icons.compare_rounded,
                         ),
                         const SizedBox(width: 8),
@@ -229,55 +265,49 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                     color: Colors.black,
                     child: switch (_imageModeIndex) {
                       0 => InteractiveSplitLens(
-                          fullImageUrl: widget.artwork.fullImageUrl,
-                          thumbImageUrl: widget.artwork.thumbUrl,
-                          originalWidthPx: widget.artwork.originalWidthPx,
-                          originalHeightPx: widget.artwork.originalHeightPx,
-                          height: 330,
-                        ),
+                        imageAsset: widget.artwork.imageAsset,
+                        originalWidthPx: widget.artwork.originalWidthPx,
+                        originalHeightPx: widget.artwork.originalHeightPx,
+                        height: 330,
+                      ),
                       1 => SizedBox(
-                          height: 330,
-                          child: InteractiveViewer(
-                            minScale: 1.0,
-                            maxScale: 4.0,
-                            child: CachedNetworkImage(
-                              imageUrl: widget.artwork.fullImageUrl,
-                              memCacheWidth: zoomCacheWidth,
-                              fit: BoxFit.contain,
-                              placeholder: (context, url) => const Center(
-                                child: CircularProgressIndicator(
-                                  color: AppColors.primaryGold,
-                                ),
-                              ),
-                              errorWidget: (context, url, error) => const Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.wifi_off_rounded,
-                                      color: AppColors.statusWarning,
-                                      size: 32,
+                        height: 330,
+                        child: InteractiveViewer(
+                          minScale: 1.0,
+                          maxScale: 4.0,
+                          child: Image.asset(
+                            widget.artwork.imageAsset,
+                            cacheWidth: zoomCacheWidth,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, url, error) => const Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.broken_image_outlined,
+                                    color: AppColors.statusWarning,
+                                    size: 32,
+                                  ),
+                                  SizedBox(height: 6),
+                                  Text(
+                                    'Görsel yüklenemedi',
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12,
                                     ),
-                                    SizedBox(height: 6),
-                                    Text(
-                                      'Görsel yüklenemedi',
-                                      style: TextStyle(
-                                        color: AppColors.textSecondary,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
+                      ),
                       _ => InteractiveMuseumFrame(
-                          imageUrl: widget.artwork.thumbUrl,
-                          targetCacheWidth: zoomCacheWidth,
-                          title: widget.artwork.title,
-                          height: 330,
-                        ),
+                        imageAsset: widget.artwork.imageAsset,
+                        targetCacheWidth: zoomCacheWidth,
+                        title: widget.artwork.title,
+                        height: 330,
+                      ),
                     },
                   ),
                 ),
@@ -302,7 +332,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                       Expanded(
                         child: Text(
                           _simulateLeakOnExit
-                              ? 'ZAFİYET TESTİ: Çıkışta dispose() atlanacak'
+                              ? 'Deney: Çıkışta hazırlanan kontrolcü tutulacak'
                               : 'Normal Çıkış: controller.dispose() çağrılacak',
                           style: TextStyle(
                             fontSize: 11,
@@ -316,11 +346,10 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                       Switch(
                         value: _simulateLeakOnExit,
                         activeThumbColor: AppColors.statusDanger,
-                        onChanged: (val) {
-                          setState(() {
-                            _simulateLeakOnExit = val;
-                          });
-                        },
+                        onChanged: _videoSessionRegistered && !_ownsController
+                            ? (value) =>
+                                  setState(() => _simulateLeakOnExit = value)
+                            : null,
                       ),
                     ],
                   ),
@@ -358,12 +387,14 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primaryGold
-                                  .withValues(alpha: 0.14),
+                              color: AppColors.primaryGold.withValues(
+                                alpha: 0.14,
+                              ),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: AppColors.primaryGold
-                                    .withValues(alpha: 0.4),
+                                color: AppColors.primaryGold.withValues(
+                                  alpha: 0.4,
+                                ),
                               ),
                             ),
                             child: Text(
@@ -416,7 +447,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                       ),
                       if (widget.artwork.curatorStops.isNotEmpty) ...[
                         const SizedBox(height: 16),
-                        CuratorAudioGuideCard(
+                        CuratorNotesCard(
                           stops: widget.artwork.curatorStops,
                           artworkTitle: widget.artwork.title,
                         ),
@@ -433,7 +464,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                           ),
                           SizedBox(width: 8),
                           Text(
-                            'Restorasyon ve İnceleme Videosu',
+                            'Türkçe Anlatımlı Eser Videosu',
                             style: TextStyle(
                               color: AppColors.textPrimary,
                               fontSize: 15,
@@ -444,7 +475,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Native donanım çözücüsü (ExoPlayer / AVPlayer) üzerinden oynatılır.',
+                        'Uygulama paketindeki kısa video ağ bağlantısı olmadan açılır.',
                         style: TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 11,
@@ -459,6 +490,16 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                           child: _buildVideoPlayerArea(),
                         ),
                       ),
+                      if (widget.artwork.videoTranscript.isNotEmpty)
+                        ExpansionTile(
+                          title: const Text('Video anlatım metni'),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                              child: Text(widget.artwork.videoTranscript),
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 16),
                       HardwareCodecMatrix(
                         activeDecoders: _controller.activeHardwareDecoders,
@@ -490,8 +531,8 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                           ),
                           label: Text(
                             _simulateLeakOnExit
-                                ? 'Sızıntıyı Test Et ve Çık'
-                                : 'Geri Dön (Controller Kapat)',
+                                ? 'Kontrolcüyü Tut ve Çık'
+                                : 'Galeriye Dön',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           onPressed: () => Navigator.of(context).pop(),
@@ -512,90 +553,64 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
   }
 
   Widget _buildVideoPlayerArea() {
-    if (_videoError != null) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        color: AppColors.surface,
-        child: const Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+    final video = _videoController;
+    if (!_supportsVideo) {
+      return const Center(
+        child: Text(
+          'Video bu platformda oynatılamıyor. Eser anlatımı metin olarak da erişilebilir.',
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+    if (_videoLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primaryGold),
+      );
+    }
+    if (video == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.videocam_off_rounded,
-              color: AppColors.statusWarning,
-              size: 32,
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Video Dekoder Bu Platformda Desteklenmiyor veya Ağa Erişilemedi',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+            if (_videoError case final message?) Text(message),
+            OutlinedButton.icon(
+              onPressed: _loadVideo,
+              icon: const Icon(Icons.video_library_outlined),
+              label: Text(
+                _videoError == null ? 'Videoyu hazırla' : 'Tekrar dene',
               ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Not: video_player eklentisi Android/iOS/Web üzerinde donanım dekoderi kullanır; Windows/Linux masaüstünde sızıntı sayaçları simüle edilmeye devam eder.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textMuted, fontSize: 10),
             ),
           ],
         ),
       );
     }
-
-    return FutureBuilder<void>(
-      future: _initializeVideoPlayerFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done &&
-            _videoController != null &&
-            _videoController!.value.isInitialized) {
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              AspectRatio(
-                aspectRatio: _videoController!.value.aspectRatio,
-                child: VideoPlayer(_videoController!),
-              ),
-              IconButton(
-                iconSize: 52,
-                icon: Icon(
-                  _isVideoPlaying
-                      ? Icons.pause_circle_filled_rounded
-                      : Icons.play_circle_filled_rounded,
-                  color: Colors.white.withValues(alpha: 0.88),
-                ),
-                onPressed: () {
-                  setState(() {
-                    _isVideoPlaying
-                        ? _videoController!.pause()
-                        : _videoController!.play();
-                  });
-                },
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: VideoProgressIndicator(
-                  _videoController!,
-                  allowScrubbing: true,
-                  colors: const VideoProgressColors(
-                    playedColor: AppColors.primaryGold,
-                    bufferedColor: Colors.white38,
-                    backgroundColor: Colors.black45,
-                  ),
-                ),
-              ),
-            ],
-          );
-        }
-
-        return const Center(
-          child: CircularProgressIndicator(color: AppColors.primaryGold),
-        );
-      },
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        AspectRatio(
+          aspectRatio: video.value.aspectRatio,
+          child: VideoPlayer(video),
+        ),
+        IconButton(
+          tooltip: _isVideoPlaying ? 'Duraklat' : 'Oynat',
+          iconSize: 52,
+          icon: Icon(
+            _isVideoPlaying
+                ? Icons.pause_circle_filled_rounded
+                : Icons.play_circle_filled_rounded,
+            color: Colors.white,
+          ),
+          onPressed: _toggleVideo,
+        ),
+        if (_videoError case final message?)
+          Positioned(top: 4, child: Text(message)),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: VideoProgressIndicator(video, allowScrubbing: true),
+        ),
+      ],
     );
   }
 
@@ -630,8 +645,9 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color:
-                    isSelected ? AppColors.primaryGold : AppColors.textSecondary,
+                color: isSelected
+                    ? AppColors.primaryGold
+                    : AppColors.textSecondary,
               ),
             ),
           ],
@@ -650,7 +666,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
             backgroundColor: Colors.black,
             foregroundColor: AppColors.textPrimary,
             title: Text(
-              '${widget.artwork.title} • 4K İnceleme',
+              '${widget.artwork.title} • Tam Boyut İnceleme',
               style: const TextStyle(fontSize: 14),
             ),
           ),
@@ -659,17 +675,12 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
               child: InteractiveViewer(
                 minScale: 1.0,
                 maxScale: 6.0,
-                child: CachedNetworkImage(
-                  imageUrl: widget.artwork.fullImageUrl,
+                child: Image.asset(
+                  widget.artwork.imageAsset,
                   fit: BoxFit.contain,
-                  placeholder: (context, url) => const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.primaryGold,
-                    ),
-                  ),
-                  errorWidget: (context, url, error) => const Center(
+                  errorBuilder: (context, url, error) => const Center(
                     child: Icon(
-                      Icons.wifi_off_rounded,
+                      Icons.broken_image_outlined,
                       color: AppColors.statusWarning,
                       size: 40,
                     ),
@@ -693,7 +704,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
             Icon(Icons.memory_rounded, color: AppColors.primaryGold),
             SizedBox(width: 8),
             Text(
-              'Donanım Dekoder Durumu',
+              'Video Oturumu Durumu',
               style: TextStyle(color: AppColors.textPrimary, fontSize: 16),
             ),
           ],
@@ -703,7 +714,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildDialogRow(
-              'Aktif Donanım Oturumu:',
+              'Hazırlanan kontrolcüler:',
               '${_controller.activeHardwareDecoders}',
               AppColors.statusSuccess,
             ),
@@ -718,7 +729,7 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
             const SizedBox(height: 12),
             const Text(
               'Teknik Not:\n'
-              'Dispose edilmeyen her kontrolcü, mobil cihazda native video dekoder oturumunu açık tutar. Eşzamanlı donanım limiti aşılırsa sonraki videolar siyah ekran verebilir.',
+              'Sayaçlar uygulamanın başarıyla hazırladığı video kontrolcülerini gösterir. Tutulan oturumları deney sonunda sıfırlayın.',
               style: TextStyle(
                 color: AppColors.textMuted,
                 fontSize: 11,
@@ -787,11 +798,11 @@ class _ArtworkDetailScreenState extends State<ArtworkDetailScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: CachedNetworkImage(
-                            imageUrl: item.thumbUrl,
-                            memCacheWidth: 320,
+                          child: Image.asset(
+                            item.imageAsset,
+                            cacheWidth: 320,
                             fit: BoxFit.cover,
-                            errorWidget: (_, _, _) => Container(
+                            errorBuilder: (_, _, _) => Container(
                               color: AppColors.surface,
                               child: const Icon(Icons.museum_outlined),
                             ),

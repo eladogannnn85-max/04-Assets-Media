@@ -11,10 +11,7 @@ import '../widgets/image_loading_lab_card.dart';
 class AssetsMediaLabScreen extends StatelessWidget {
   final AppTelemetryController telemetryController;
 
-  const AssetsMediaLabScreen({
-    super.key,
-    required this.telemetryController,
-  });
+  const AssetsMediaLabScreen({super.key, required this.telemetryController});
 
   @override
   Widget build(BuildContext context) {
@@ -88,8 +85,9 @@ class AssetsMediaLabScreen extends StatelessWidget {
                                   vertical: 3,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryGold
-                                      .withValues(alpha: 0.16),
+                                  color: AppColors.primaryGold.withValues(
+                                    alpha: 0.16,
+                                  ),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
@@ -190,7 +188,7 @@ class AssetsMediaLabScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   const AssetBundleInspectorCard(),
                   const SizedBox(height: 12),
-                  const ImageLoadingLabCard(),
+                  ImageLoadingLabCard(isOffline: telemetryController.isOffline),
                   const SizedBox(height: 12),
                   Card(
                     child: Padding(
@@ -280,7 +278,7 @@ class AssetsMediaLabScreen extends StatelessWidget {
                                 size: 16,
                               ),
                               label: const Text(
-                                'ImageCache ve Canlı Bitmapleri Temizle',
+                                'ImageCache kayıtlarını temizle',
                                 style: TextStyle(fontSize: 12),
                               ),
                             ),
@@ -347,8 +345,9 @@ class AssetsMediaLabScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color:
-                    isSelected ? AppColors.primaryGold : AppColors.textPrimary,
+                color: isSelected
+                    ? AppColors.primaryGold
+                    : AppColors.textPrimary,
               ),
             ),
             Text(
