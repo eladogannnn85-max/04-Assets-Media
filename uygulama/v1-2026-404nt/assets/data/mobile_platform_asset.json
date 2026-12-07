@@ -1,0 +1,5 @@
+{
+  "platformGroup": "mobile",
+  "platforms": ["android", "ios"],
+  "note": "Yalnızca Android ve iOS derlemelerinde pakete dahil edilen platforma özgü varlık."
+}

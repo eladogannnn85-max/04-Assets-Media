@@ -1,0 +1,24 @@
+{
+  "museumApp": "Ars Vision - Dijital Sanat Müzesi",
+  "module": "Hafta 10: Flutter Varlıklar ve Medya (Assets & Media)",
+  "team": "404nt",
+  "bundleVersion": "1.0.0+1",
+  "supportedFormats": [
+    "JPEG",
+    "WebP",
+    "GIF",
+    "Animated WebP/GIF",
+    "PNG",
+    "BMP",
+    "WBMP"
+  ],
+  "assetVariants": [
+    "1.0x (mdpi baseline)",
+    "2.0x (xhdpi)",
+    "3.0x (xxhdpi)"
+  ],
+  "platformChannels": {
+    "android": "AssetManager + ExoPlayer",
+    "ios": "NSBundle.main + AVPlayer"
+  }
+}

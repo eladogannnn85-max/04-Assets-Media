@@ -1,0 +1,43 @@
+name: dijital_muze
+description: "Ars Vision - Dijital Sanat Müzesi | SCÜ Şarkışla UBYO Mobil Programlama I 404nt"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  cached_network_image: ^4.0.3
+  shimmer: ^4.0.0
+  video_player: ^2.14.1
+  museum_assets:
+    path: packages/museum_assets
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  asset_stamp_transformer:
+    path: packages/asset_stamp_transformer
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/museum_badge.png
+    - assets/data/museum_manifest.json
+    - path: assets/data/transformed_manifest.json
+      transformers:
+        - package: asset_stamp_transformer
+    - path: assets/data/desktop_platform_asset.json
+      platforms:
+        - windows
+        - macos
+        - linux
+    - path: assets/data/mobile_platform_asset.json
+      platforms:
+        - android
+        - ios

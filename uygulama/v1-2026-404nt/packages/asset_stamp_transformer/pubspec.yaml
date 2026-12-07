@@ -1,0 +1,7 @@
+name: asset_stamp_transformer
+description: "Flutter derleme anı varlık dönüştürücüsü (--input, --output, FLUTTER_BUILD_MODE)"
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.2

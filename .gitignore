@@ -1,0 +1,25 @@
+# OS & IDE
+.DS_Store
+Thumbs.db
+*.class
+*.log
+*.pyc
+*.swp
+.idea/
+.vscode/
+*.iml
+
+# Flutter / Dart build & cache artifacts (including OneDrive build junction)
+**/build/
+uygulama/v1-2026-404nt/build
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/coverage/
+**/windows/flutter/ephemeral/
+**/ios/Flutter/.last_build_id
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/

@@ -1,0 +1,4 @@
+{
+  "title": "Ars Vision Build-Time Asset",
+  "note": "Bu JSON dosyası derleme anında asset_stamp_transformer tarafından dönüştürülür."
+}

@@ -1,0 +1,11 @@
+name: museum_assets
+description: "Ars Vision yerel paket varlıkları örneği (AssetImage package parametresi)"
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.2
+
+flutter:
+  assets:
+    - assets/museum_seal.png

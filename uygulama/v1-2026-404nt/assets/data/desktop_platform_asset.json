@@ -1,0 +1,5 @@
+{
+  "platformGroup": "desktop",
+  "platforms": ["windows", "macos", "linux"],
+  "note": "Yalnızca masaüstü derlemelerinde pakete dahil edilen platforma özgü varlık."
+}
