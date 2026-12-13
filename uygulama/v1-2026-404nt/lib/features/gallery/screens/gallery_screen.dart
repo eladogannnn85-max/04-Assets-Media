@@ -1,21 +1,17 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/state/app_telemetry_controller.dart';
-import '../../../core/utils/decode_calculator.dart';
 import '../../artwork_detail/screens/artwork_detail_screen.dart';
 import '../models/artwork.dart';
 import '../widgets/artwork_card.dart';
 import 'museum_timeline_screen.dart';
 
-/// Wonderous & Immich ilhamlı Sliver tabanlı Müze Galerisi + Arama/Filtre + Telemetri Konsolu.
+/// Eser koleksiyonu, arama ve filtreler.
 class GalleryScreen extends StatefulWidget {
   final AppTelemetryController telemetryController;
 
-  const GalleryScreen({
-    super.key,
-    required this.telemetryController,
-  });
+  const GalleryScreen({super.key, required this.telemetryController});
 
   @override
   State<GalleryScreen> createState() => _GalleryScreenState();
@@ -32,7 +28,6 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final crossAxisCount = screenWidth >= 720 ? 3 : 2;
     final horizontalPadding = 12.0 * 2 + (crossAxisCount - 1) * 12.0;
@@ -42,18 +37,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
       listenable: widget.telemetryController,
       builder: (context, _) {
         final ctrl = widget.telemetryController;
-        final isXRay = ctrl.isXRayMode;
-        final isOptimized = ctrl.isOptimizedMode;
-        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final footerHeight = (isXRay ? 170.0 : 66.0) * textScale.clamp(1.0, 1.35);
-        final cardHeight = (cardWidth * 0.96) + footerHeight;
-
         final artworks = ctrl.filteredMasterpieces;
-        final cacheBytes = ctrl.imageCacheBytes;
-        final maxCacheBytes = ctrl.imageCacheMaxBytes;
-        final cacheRatio = maxCacheBytes > 0
-            ? (cacheBytes / maxCacheBytes).clamp(0.0, 1.0)
-            : 0.0;
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final cardHeight = cardWidth + 82 * textScale.clamp(1.0, 2.0);
+        final showFeatured =
+            ctrl.searchQuery.trim().isEmpty &&
+            ctrl.selectedCategory == 'Tümü' &&
+            !ctrl.favoritesOnly;
+        final featured = Artwork.sampleMasterpieces.first;
 
         return CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -112,227 +103,25 @@ class _GalleryScreenState extends State<GalleryScreen> {
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => MuseumTimelineScreen(
-                          telemetryController: ctrl,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                IconButton(
-                  tooltip: isXRay
-                      ? 'Küratör Moduna Geç (Sade)'
-                      : 'X-Ray Mimar Modunu Aç',
-                  icon: Icon(
-                    isXRay ? Icons.biotech_rounded : Icons.visibility_outlined,
-                    color:
-                        isXRay ? AppColors.primaryGold : AppColors.textSecondary,
-                  ),
-                  onPressed: () => ctrl.setXRayMode(!isXRay),
-                ),
-                IconButton(
-                  tooltip: 'Performans & Mimari Notlar',
-                  icon: const Icon(
-                    Icons.info_outline_rounded,
-                    color: AppColors.primaryGold,
-                  ),
-                  onPressed: () => _showArchitectureGuideDialog(context),
-                ),
-                IconButton(
-                  tooltip: 'Görsel Önbelleğini Boşalt',
-                  icon: const Icon(
-                    Icons.delete_sweep_rounded,
-                    color: AppColors.textSecondary,
-                  ),
-                  onPressed: () {
-                    ctrl.clearImageCache();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Flutter görsel önbelleği temizlendi.'),
-                        duration: Duration(seconds: 2),
+                        builder: (_) =>
+                            MuseumTimelineScreen(telemetryController: ctrl),
                       ),
                     );
                   },
                 ),
               ],
             ),
-
-            if (isXRay)
-              SliverToBoxAdapter(
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                  decoration: const BoxDecoration(
-                    color: AppColors.surfaceCard,
-                    border: Border(
-                      bottom: BorderSide(color: AppColors.border, width: 1),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.devices_rounded,
-                                size: 14,
-                                color: AppColors.primaryGold,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'DPR: ${dpr.toStringAsFixed(2)}x • X-Ray Mimar Modu',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isOptimized
-                                  ? AppColors.statusSuccess
-                                      .withValues(alpha: 0.15)
-                                  : AppColors.statusDanger
-                                      .withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              isOptimized
-                                  ? '%93+ RAM TASARRUFU'
-                                  : 'HAM 4K DECODE AKTİF',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.bold,
-                                color: isOptimized
-                                    ? AppColors.statusSuccess
-                                    : AppColors.statusDanger,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildTogglePill(
-                              title: 'cacheWidth',
-                              subtitle: isOptimized
-                                  ? 'Hedef Piksel'
-                                  : 'Ham 4K Decode',
-                              isActive: isOptimized,
-                              activeColor: AppColors.statusSuccess,
-                              onChanged: ctrl.setOptimizedMode,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _buildTogglePill(
-                              title: 'Disk Sınırı',
-                              subtitle: ctrl.limitDiskCache
-                                  ? '1200px Disk'
-                                  : 'Sınırsız Disk',
-                              isActive: ctrl.limitDiskCache,
-                              activeColor: AppColors.primaryGold,
-                              onChanged: ctrl.setLimitDiskCache,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildTogglePill(
-                              title: 'DevTools Invert',
-                              subtitle: ctrl.invertOversizedImages
-                                  ? 'Ters Renk Açık'
-                                  : 'Normal Renk',
-                              isActive: ctrl.invertOversizedImages,
-                              activeColor: AppColors.statusWarning,
-                              onChanged: ctrl.setInvertOversizedImages,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _buildTogglePill(
-                              title: 'Taş Duvar',
-                              subtitle: ctrl.isSimulatedOffline
-                                  ? 'Çevrimdışı Önbellek'
-                                  : 'Ağ Bağlantısı',
-                              isActive: ctrl.isSimulatedOffline,
-                              activeColor: AppColors.statusInfo,
-                              onChanged: ctrl.setSimulatedOffline,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      RepaintBoundary(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Canlı ImageCache (${ctrl.imageCacheCount}/${ctrl.imageCacheMaxCount} görsel)',
-                                    style: const TextStyle(
-                                      fontSize: 9.5,
-                                      color: AppColors.textSecondary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${DecodeCalculator.formatBytes(cacheBytes)} / ${DecodeCalculator.formatBytes(maxCacheBytes)}',
-                                    style: const TextStyle(
-                                      fontSize: 9.5,
-                                      color: AppColors.primaryGold,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 5),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: LinearProgressIndicator(
-                                  value: cacheRatio,
-                                  minHeight: 5,
-                                  backgroundColor: AppColors.surfaceCard,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    cacheRatio > 0.75
-                                        ? AppColors.statusDanger
-                                        : AppColors.primaryGold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+            if (showFeatured)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                sliver: SliverToBoxAdapter(
+                  child: _FeaturedArtwork(
+                    artwork: featured,
+                    onTap: () =>
+                        _openArtworkDetail(context, featured, featured: true),
                   ),
                 ),
               ),
-
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
@@ -386,8 +175,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              const BorderSide(color: AppColors.primaryGold),
+                          borderSide: const BorderSide(
+                            color: AppColors.primaryGold,
+                          ),
                         ),
                       ),
                     ),
@@ -462,8 +252,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
                                 style: const TextStyle(fontSize: 11),
                               ),
                               selected: ctrl.favoritesOnly,
-                              selectedColor:
-                                  AppColors.statusDanger.withValues(alpha: 0.16),
+                              selectedColor: AppColors.statusDanger.withValues(
+                                alpha: 0.16,
+                              ),
                               backgroundColor: AppColors.surface,
                               side: BorderSide(
                                 color: ctrl.favoritesOnly
@@ -493,15 +284,17 @@ class _GalleryScreenState extends State<GalleryScreen> {
                                   ),
                                 ),
                                 selected: selected,
-                                selectedColor: AppColors.primaryGold
-                                    .withValues(alpha: 0.18),
+                                selectedColor: AppColors.primaryGold.withValues(
+                                  alpha: 0.18,
+                                ),
                                 backgroundColor: AppColors.surface,
                                 side: BorderSide(
                                   color: selected
                                       ? AppColors.primaryGold
                                       : AppColors.border,
                                 ),
-                                onSelected: (_) => ctrl.setSelectedCategory(cat),
+                                onSelected: (_) =>
+                                    ctrl.setSelectedCategory(cat),
                               ),
                             );
                           }),
@@ -560,25 +353,18 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     mainAxisSpacing: 12,
                     mainAxisExtent: cardHeight,
                   ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final artwork = artworks[index];
-                      return ArtworkCard(
-                        artwork: artwork,
-                        cardWidth: cardWidth,
-                        isOptimizedMode: isOptimized,
-                        isSimulatedOffline: ctrl.isSimulatedOffline,
-                        isXRayMode: isXRay,
-                        limitDiskCache: ctrl.limitDiskCache,
-                        cacheRevision: ctrl.cacheRevision,
-                        isFavorite: ctrl.isFavorite(artwork.id),
-                        onToggleFavorite: () => ctrl.toggleFavorite(artwork.id),
-                        onImageResolved: ctrl.refreshTelemetry,
-                        onTap: () => _openArtworkDetail(context, artwork),
-                      );
-                    },
-                    childCount: artworks.length,
-                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final artwork = artworks[index];
+                    return ArtworkCard(
+                      key: ValueKey(artwork.id),
+                      artwork: artwork,
+                      cardWidth: cardWidth,
+                      cacheRevision: ctrl.cacheRevision,
+                      isFavorite: ctrl.isFavorite(artwork.id),
+                      onToggleFavorite: () => ctrl.toggleFavorite(artwork.id),
+                      onTap: () => _openArtworkDetail(context, artwork),
+                    );
+                  }, childCount: artworks.length),
                 ),
               ),
           ],
@@ -587,205 +373,76 @@ class _GalleryScreenState extends State<GalleryScreen> {
     );
   }
 
-  void _openArtworkDetail(BuildContext context, Artwork artwork) {
-    precacheImage(
-      CachedNetworkImageProvider(artwork.thumbUrl),
-      context,
-      onError: (_, _) {},
-    );
-
+  void _openArtworkDetail(
+    BuildContext context,
+    Artwork artwork, {
+    bool featured = false,
+  }) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => ArtworkDetailScreen(
           artwork: artwork,
+          heroTag: featured
+              ? 'featured-${artwork.id}'
+              : 'artwork-${artwork.id}',
           telemetryController: widget.telemetryController,
         ),
       ),
     );
   }
-
-  Widget _buildTogglePill({
-    required String title,
-    required String subtitle,
-    required bool isActive,
-    required Color activeColor,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return InkWell(
-      onTap: () => onChanged(!isActive),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: isActive
-              ? activeColor.withValues(alpha: 0.12)
-              : AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isActive ? activeColor : AppColors.border,
-            width: 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      color: isActive ? activeColor : AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 9,
-                      color:
-                          isActive ? AppColors.textPrimary : AppColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              isActive ? Icons.check_circle_rounded : Icons.circle_outlined,
-              size: 13,
-              color: isActive ? activeColor : AppColors.textMuted,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showArchitectureGuideDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Row(
-          children: [
-            Icon(Icons.architecture_rounded, color: AppColors.primaryGold),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Performans ve Mimari Notlar',
-                style: TextStyle(color: AppColors.textPrimary, fontSize: 15),
-              ),
-            ),
-          ],
-        ),
-        content: const SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _GuideItem(
-                badge: 'Sliver & Lazy',
-                title: 'CustomScrollView Mimarisi',
-                desc:
-                    'Yalnızca ekranda görünen kartlar build ve decode edilir; kaydırma sırasında kare bütçesi (16.7 ms) korunur.',
-              ),
-              _GuideItem(
-                badge: 'Decode Math',
-                title: 'RAM Tüketimi (W × H × 4)',
-                desc:
-                    '4K bir görsel diskte 3-4 MB JPEG iken GPU için açıldığında ~39 MB yer kaplar. memCacheWidth ve maxWidthDiskCache ile RAM tüketimi %90+ düşer.',
-              ),
-              _GuideItem(
-                badge: 'Offline-First',
-                title: 'Çevrimdışı Dayanıklılık',
-                desc:
-                    'CachedNetworkImage ve Shimmer sayesinde ağ kopsa bile önbellekteki eserler anında gösterilir.',
-              ),
-              _GuideItem(
-                badge: 'Yaşam Döngüsü',
-                title: 'Video Controller Dispose',
-                desc:
-                    'Video oynatıcıdan çıkarken controller dispose edilmezse native taraftaki donanım dekoder oturumu açık kalarak sızıntı oluşturur.',
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              'KAPAT',
-              style: TextStyle(color: AppColors.primaryGold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-class _GuideItem extends StatelessWidget {
-  final String badge;
-  final String title;
-  final String desc;
+class _FeaturedArtwork extends StatelessWidget {
+  final Artwork artwork;
+  final VoidCallback onTap;
 
-  const _GuideItem({
-    required this.badge,
-    required this.title,
-    required this.desc,
-  });
+  const _FeaturedArtwork({required this.artwork, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryGold.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  badge,
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primaryGold,
-                  ),
-                ),
+          AspectRatio(
+            aspectRatio: 2.4,
+            child: Hero(
+              tag: 'featured-${artwork.id}',
+              child: Image.asset(
+                artwork.imageAsset,
+                fit: BoxFit.cover,
+                alignment: const Alignment(0, -0.68),
+                cacheWidth: 960,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) =>
+                    const Center(child: Icon(Icons.broken_image_outlined)),
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            desc,
-            style: const TextStyle(
-              fontSize: 10.5,
-              color: AppColors.textSecondary,
-              height: 1.35,
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Öne çıkan eser',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  artwork.title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(artwork.artist),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: onTap,
+                  child: const Text('Eseri keşfet'),
+                ),
+              ],
             ),
           ),
         ],

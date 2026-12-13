@@ -4,7 +4,8 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.12.2
+  sdk: ^3.13.0
+  flutter: ">=3.47.9"
 
 dependencies:
   flutter:
@@ -27,6 +28,8 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/artworks/
+    - assets/exhibits/
     - assets/images/museum_badge.png
     - assets/data/museum_manifest.json
     - path: assets/data/transformed_manifest.json

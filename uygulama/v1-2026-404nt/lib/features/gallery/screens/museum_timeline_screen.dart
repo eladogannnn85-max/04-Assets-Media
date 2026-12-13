@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/state/app_telemetry_controller.dart';
@@ -9,10 +8,7 @@ import '../models/artwork.dart';
 class MuseumTimelineScreen extends StatefulWidget {
   final AppTelemetryController telemetryController;
 
-  const MuseumTimelineScreen({
-    super.key,
-    required this.telemetryController,
-  });
+  const MuseumTimelineScreen({super.key, required this.telemetryController});
 
   @override
   State<MuseumTimelineScreen> createState() => _MuseumTimelineScreenState();
@@ -33,9 +29,10 @@ class _MuseumTimelineScreenState extends State<MuseumTimelineScreen> {
     return switch (_selectedEra) {
       '15–16. Yüzyıl' =>
         sorted.where((a) => a.numericYear < 1600).toList(growable: false),
-      '17. Yüzyıl' => sorted
-          .where((a) => a.numericYear >= 1600 && a.numericYear < 1700)
-          .toList(growable: false),
+      '17. Yüzyıl' =>
+        sorted
+            .where((a) => a.numericYear >= 1600 && a.numericYear < 1700)
+            .toList(growable: false),
       '19–20. Yüzyıl' =>
         sorted.where((a) => a.numericYear >= 1800).toList(growable: false),
       _ => sorted,
@@ -64,10 +61,7 @@ class _MuseumTimelineScreenState extends State<MuseumTimelineScreen> {
             ),
             Text(
               '1485 – 1906 • Kronolojik Eser Yolculuğu',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 10.5,
-              ),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 10.5),
             ),
           ],
         ),
@@ -91,8 +85,9 @@ class _MuseumTimelineScreenState extends State<MuseumTimelineScreen> {
                     child: ChoiceChip(
                       label: Text(era),
                       selected: selected,
-                      selectedColor:
-                          AppColors.primaryGold.withValues(alpha: 0.2),
+                      selectedColor: AppColors.primaryGold.withValues(
+                        alpha: 0.2,
+                      ),
                       onSelected: (_) => setState(() => _selectedEra = era),
                     ),
                   );
@@ -122,8 +117,9 @@ class _MuseumTimelineScreenState extends State<MuseumTimelineScreen> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryGold
-                                    .withValues(alpha: 0.16),
+                                color: AppColors.primaryGold.withValues(
+                                  alpha: 0.16,
+                                ),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: AppColors.primaryGold,
@@ -143,8 +139,9 @@ class _MuseumTimelineScreenState extends State<MuseumTimelineScreen> {
                               Expanded(
                                 child: Container(
                                   width: 2,
-                                  margin:
-                                      const EdgeInsets.symmetric(vertical: 4),
+                                  margin: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
                                   color: AppColors.border,
                                 ),
                               ),
@@ -175,13 +172,13 @@ class _MuseumTimelineScreenState extends State<MuseumTimelineScreen> {
                                   children: [
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(10),
-                                      child: CachedNetworkImage(
-                                        imageUrl: artwork.thumbUrl,
+                                      child: Image.asset(
+                                        artwork.imageAsset,
                                         width: 72,
                                         height: 84,
-                                        memCacheWidth: 216,
+                                        cacheWidth: 216,
                                         fit: BoxFit.cover,
-                                        errorWidget: (_, _, _) => Container(
+                                        errorBuilder: (_, _, _) => Container(
                                           width: 72,
                                           height: 84,
                                           color: AppColors.surface,

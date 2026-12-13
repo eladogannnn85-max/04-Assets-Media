@@ -10,13 +10,11 @@ class Artwork {
   final String medium;
   final String dimensionsCm;
   final List<String> curatorStops;
-  final String fullImageUrl;
-  final String thumbUrl;
-  final String videoUrl;
   final int originalWidthPx;
   final int originalHeightPx;
   final double diskSizeMb;
   final String description;
+  final String videoTranscript;
 
   const Artwork({
     required this.id,
@@ -30,14 +28,15 @@ class Artwork {
     this.medium = 'Tuval Üzerine Yağlıboya',
     this.dimensionsCm = '100 × 70 cm',
     this.curatorStops = const <String>[],
-    required this.fullImageUrl,
-    required this.thumbUrl,
-    required this.videoUrl,
     required this.originalWidthPx,
     required this.originalHeightPx,
     required this.diskSizeMb,
     required this.description,
+    this.videoTranscript = '',
   });
+
+  String get imageAsset => 'assets/artworks/$id.jpg';
+  String get videoAsset => 'assets/exhibits/$id.mp4';
 
   static List<Artwork> get chronologicalMasterpieces {
     final sorted = List<Artwork>.from(sampleMasterpieces);
@@ -54,7 +53,7 @@ class Artwork {
     'Ukiyo-e',
   ];
 
-  /// Örnek Müze Koleksiyonu (Ultra-High Resolution Arşiv Taramaları)
+  /// Paketlenmiş eser kopyalarıyla örnek müze koleksiyonu
   static const List<Artwork> sampleMasterpieces = [
     Artwork(
       id: 'mona_lisa',
@@ -70,19 +69,14 @@ class Artwork {
       curatorStops: [
         'Sfumato geçişleri: Dudak ve göz çevresinde keskin kontur olmadan ışık-gölge erimesi.',
         'Atmosferik perspektif: Arka plandaki mavi-yeşil dağlar mesafe hissini derinleştirir.',
-        'Kavak ahşap panelin mikro çatlak dokusu 4K taramada net şekilde gözlemlenir.',
+        'Kavak ahşap panelin mikro çatlak dokusu yüksek çözünürlüklü kopyada net şekilde gözlemlenir.',
       ],
-      fullImageUrl:
-          'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?q=80&w=3840&auto=format&fit=crop',
-      thumbUrl:
-          'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?q=80&w=600&auto=format&fit=crop',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
-      originalWidthPx: 3840,
-      originalHeightPx: 2560,
-      diskSizeMb: 3.8,
-      description:
-          'Louvre Müzesi arşivinden 4K taranmış başyapıt. Sfumato tekniği ve fırça katmanlarının analizi için ham arşiv formatında sunulmaktadır.',
+      originalWidthPx: 1311,
+      originalHeightPx: 1920,
+      diskSizeMb: 0.651156,
+      videoTranscript:
+          'Leonardo da Vinci, portrede ışık ile gölge arasındaki geçişleri yumuşatır. Önce yüzün çevresindeki gölgelere, sonra uzaktaki dağların soluk tonlarına bakın.',
+      description: 'Müze koleksiyonu için paketlenen dijital eser kopyası.',
     ),
     Artwork(
       id: 'starry_night',
@@ -100,17 +94,12 @@ class Artwork {
         'Kalın impasto boya sırtları, yüksek çözünürlüklü lens modunda rölyef etkisi verir.',
         'Ön plandaki selvi ağacı gökyüzü ile köy silüeti arasında dikey bir köprü kurar.',
       ],
-      fullImageUrl:
-          'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?q=80&w=3840&auto=format&fit=crop',
-      thumbUrl:
-          'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?q=80&w=600&auto=format&fit=crop',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
-      originalWidthPx: 3840,
-      originalHeightPx: 3030,
-      diskSizeMb: 4.2,
-      description:
-          'MoMA arşivinden yüksek çözünürlüklü dijitalleştirme kopyası. Kalın impasto boya dokusu yüksek bellek gerektirir.',
+      originalWidthPx: 1920,
+      originalHeightPx: 1533,
+      diskSizeMb: 0.872669,
+      videoTranscript:
+          'Vincent van Gogh gece göğünü dönen fırça darbeleriyle canlandırır. Sol taraftaki koyu selvi ile gökyüzündeki sarı yıldızların karşıtlığına bakın.',
+      description: 'Müze koleksiyonu için paketlenen dijital eser kopyası.',
     ),
     Artwork(
       id: 'pearl_earring',
@@ -128,15 +117,11 @@ class Artwork {
         'Lacivert türban pigmenti döneminin en değerli taşı olan Lapis Lazuli’den üretilmiştir.',
         'İnci küpe yalnızca iki serbest beyaz fırça darbesiyle hacim kazanır.',
       ],
-      fullImageUrl:
-          'https://images.unsplash.com/photo-1577720643272-265f09367456?q=80&w=3840&auto=format&fit=crop',
-      thumbUrl:
-          'https://images.unsplash.com/photo-1577720643272-265f09367456?q=80&w=600&auto=format&fit=crop',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
-      originalWidthPx: 4000,
-      originalHeightPx: 3000,
-      diskSizeMb: 4.8,
+      originalWidthPx: 1622,
+      originalHeightPx: 1920,
+      diskSizeMb: 1.008366,
+      videoTranscript:
+          'Vermeer, karanlık fonun önünde yüzü ve mavi başlığı ışıkla ayırır. Küpede birkaç açık fırça darbesi inci parlaklığı izlenimi yaratır.',
       description:
           'Mauritshuis Müzesi koleksiyonundan 12 megapiksellik mikroskopik tarama.',
     ),
@@ -154,17 +139,13 @@ class Artwork {
       curatorStops: [
         'Bursa Yeşil Camii üst kat penceresinden süzülen doğal gün ışığı kompozisyonu.',
         'Sanatçının kendi otoportresi olan derviş figürü sabır ve ıslahat temasını simgeler.',
-        'Çini desenlerindeki hat ve geometrik ayrıntılar 4K inceleme modunda öne çıkar.',
+        'Çini desenlerindeki hat ve geometrik ayrıntılar büyütme modunda öne çıkar.',
       ],
-      fullImageUrl:
-          'https://images.unsplash.com/photo-1578926375605-eaf7559b1458?q=80&w=3840&auto=format&fit=crop',
-      thumbUrl:
-          'https://images.unsplash.com/photo-1578926375605-eaf7559b1458?q=80&w=600&auto=format&fit=crop',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
-      originalWidthPx: 3600,
-      originalHeightPx: 2400,
-      diskSizeMb: 3.5,
+      originalWidthPx: 1036,
+      originalHeightPx: 1920,
+      diskSizeMb: 0.351542,
+      videoTranscript:
+          'Osman Hamdi Bey, kırmızı giysili figürü mavi çinilerle çevreler. Yerdeki kaplumbağalar ve figürün aşağıya bakan duruşu resmin odağını belirler.',
       description:
           'Pera Müzesi koleksiyonundan taranmış Türk resim sanatının en değerli simge eseri.',
     ),
@@ -184,15 +165,11 @@ class Artwork {
         'Prusya mavisi (Berliner Blau) kullanımı Edo döneminde devrim niteliğindedir.',
         'Köpük pençelerinin ritmik geometrisi uzak plandaki Fuji’yi çerçeveler.',
       ],
-      fullImageUrl:
-          'https://images.unsplash.com/photo-1582561424760-0321d75e81fa?q=80&w=3840&auto=format&fit=crop',
-      thumbUrl:
-          'https://images.unsplash.com/photo-1582561424760-0321d75e81fa?q=80&w=600&auto=format&fit=crop',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
-      originalWidthPx: 3840,
-      originalHeightPx: 2600,
-      diskSizeMb: 3.9,
+      originalWidthPx: 1920,
+      originalHeightPx: 1004,
+      diskSizeMb: 0.398117,
+      videoTranscript:
+          'Hokusai’nin ahşap baskısında dalganın köpükleri, teknelerin üzerine kıvrılır. Ufuktaki küçük Fuji Dağı, öndeki dalganın ölçeğini belirginleştirir.',
       description:
           'Ukiyo-e ahşap baskı sanatının zirvesi. Pigment ve kağıt liflerinin ultra netlikte taranmış kopyası.',
     ),
@@ -212,17 +189,12 @@ class Artwork {
         'Zephyrus ve Aura’nın üflediği gül yaprakları altın varak vurgularla işlenmiştir.',
         'Klasik kontraposto duruşu antik heykel estetiğini yeniden canlandırır.',
       ],
-      fullImageUrl:
-          'https://images.unsplash.com/photo-1579783901586-d88db74b4fe4?q=80&w=4096&auto=format&fit=crop',
-      thumbUrl:
-          'https://images.unsplash.com/photo-1579783901586-d88db74b4fe4?q=80&w=600&auto=format&fit=crop',
-      videoUrl:
-          'https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4',
-      originalWidthPx: 4096,
-      originalHeightPx: 2560,
-      diskSizeMb: 5.1,
-      description:
-          'Uffizi Galerisi restorasyon projesi 4K master kaydı.',
+      originalWidthPx: 1920,
+      originalHeightPx: 1206,
+      diskSizeMb: 0.649966,
+      videoTranscript:
+          'Botticelli, Venüs’ü bir deniz kabuğu üzerinde betimler. Saçın, rüzgârın ve giysilerin çizgileri, figürlerin duruşuna hareket katar.',
+      description: 'Uffizi Galerisi koleksiyonundaki eserin dijital kopyası.',
     ),
   ];
 }
