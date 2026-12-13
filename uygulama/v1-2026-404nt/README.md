@@ -23,27 +23,24 @@ Web laboratuvarı için `flutter run -d chrome` kullanılabilir. Android, iOS ve
 
 ## Uygulama akışı
 
-| Alan | Gösterilen davranış |
+| Alan | Ziyaretçinin gördüğü |
 | --- | --- |
-| Galeri | Altı eser, arama, kategori, sıralama, oturumluk favoriler ve zaman çizelgesi |
-| Eser detayı | Tam boyut ve hedef boyut lensi, büyütme, 3B perspektif, küratör notları ve Türkçe anlatımlı video |
-| Varlık & Medya | Paket varlıkları, DPR, `AssetBundle`, derleme zamanı JSON dönüşümü, platform filtreleri, yerel köprü ve ağ görseli yöntemleri |
+| Galeri | Öne çıkan eser, koleksiyon, arama, filtreler, oturumluk favoriler ve zaman çizelgesi |
+| Eser detayı | Büyütülebilen eser görseli, Türkçe anlatım, açılır anlatım metni ve eser künyesi |
+| Laboratuvar | Gerçek DPR seçimi, paket ve platform varlıkları, JSON dönüşümü, ağ görseli, önbellek ve video örneği |
 
-### Çevrimdışı çalışma
+### Çevrimdışı kullanım
 
-Eser görselleri ve videolar uygulamanın paketindedir. Galeri ve eser görselleri temiz kurulumda da internet gerektirmez. Galeride X-Ray panelindeki **Taş Duvar** seçeneği, laboratuvarın ağ görseli örneklerini paket içindeki Mona Lisa kopyasına geçirir. Açık ağ modunda yükleme hatası oluşursa aynı paket görseli gösterilir. Ağ örneklerinde disk önbelleği davranışı platforma göre değişir.
+Eser görselleri ve videolar paket içindedir. Laboratuvardaki **Taş Duvar** anahtarı, çevrimiçi görsel örneklerini paket içindeki Mona Lisa kopyasına geçirir. Ağ hatası oluştuğunda da bu kopya gösterilir. İlk açılışta Galeri görünür ve ağ görseli örneği ancak ilgili bölüm açılınca yüklenir.
 
-### Bellek deneyi
+### Android sunum akışı
 
-Galerideki ve detay lensindeki iki mod aynı JPEG dosyasını kullanır. Optimize modda hedef genişlik, kartın mantıksal genişliği ile ekran piksel oranının çarpımıdır. Hedef paket görselinin özgün genişliğiyle sınırlandırılır.
+1. Galeride **Eseri keşfet** ile Mona Lisa’yı aç.
+2. **Anlatımı izle** ile klibi başlat, duraklat ve devam ettir. **Video anlatım metni** bölümünü aç.
+3. Telefonu uçak moduna al ve aynı akışı bir kez daha dene.
+4. **Laboratuvar** sekmesinde seçilen rozet dosyasını ve derlemede işlenen JSON’u göster.
 
-Paket içindeki Mona Lisa kopyası **1311 × 1920 px** boyutunda. Tek bir tam boyut RGBA yüzeyi için hesap **10.068.480 bayt**. HUD bu türden tahmini değer gösterir. Performans karşılaştırması için cihazı, DPR’yi, görüntülenen eserleri ve önbelleğin başlangıç durumunu sabit tutup Flutter DevTools ile profil alın.
-
-Uygulama, Flutter `ImageCache` için 100 MiB ve 50 giriş tavanı ayarlar. Bu tavan Flutter görsel önbelleğine uygulanır. Lab ekranındaki değerlerle toplam süreç belleği veya GPU belleği ölçümü yapmak için ayrıca cihaz profili gerekir.
-
-### Video deneyi
-
-Bir eser açıldığında video kontrolcüsü **Videoyu hazırla** düğmesiyle oluşturulur. Uygulama sayacı başarılı hazırlıktan sonra artar. Normal çıkışta kontrolcü kapatılır. Deney anahtarıyla hazırlanan bir kontrolcü geçici olarak tutulabilir ve laboratuvardan kapatılabilir. Sayaçlar uygulama kontrolcülerini takip eder. Tüm kliplerin anlatım metni eser detayında bulunur.
+Android telefonu birincil doğrulama hedefidir. [Mimari ve ders konusu eşleştirmesi](docs/SADE_MIMARI.md) cihaz kabul kontrolünü de içerir.
 
 ## Görsel kaynakları
 

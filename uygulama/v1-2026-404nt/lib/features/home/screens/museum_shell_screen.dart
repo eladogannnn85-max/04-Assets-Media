@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/state/app_telemetry_controller.dart';
 import '../../gallery/screens/gallery_screen.dart';
 import '../../lab/screens/assets_media_lab_screen.dart';
@@ -8,10 +9,7 @@ import '../../lab/screens/assets_media_lab_screen.dart';
 class MuseumShellScreen extends StatefulWidget {
   final AppTelemetryController telemetryController;
 
-  const MuseumShellScreen({
-    super.key,
-    required this.telemetryController,
-  });
+  const MuseumShellScreen({super.key, required this.telemetryController});
 
   @override
   State<MuseumShellScreen> createState() => _MuseumShellScreenState();
@@ -19,6 +17,7 @@ class MuseumShellScreen extends StatefulWidget {
 
 class _MuseumShellScreenState extends State<MuseumShellScreen> {
   int _currentIndex = 0;
+  bool _labVisited = false;
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +26,12 @@ class _MuseumShellScreenState extends State<MuseumShellScreen> {
         index: _currentIndex,
         children: [
           GalleryScreen(telemetryController: widget.telemetryController),
-          AssetsMediaLabScreen(
-            telemetryController: widget.telemetryController,
-          ),
+          if (_labVisited)
+            AssetsMediaLabScreen(
+              telemetryController: widget.telemetryController,
+            )
+          else
+            const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -37,6 +39,7 @@ class _MuseumShellScreenState extends State<MuseumShellScreen> {
         onDestinationSelected: (index) {
           setState(() {
             _currentIndex = index;
+            if (index == 1) _labVisited = true;
           });
           widget.telemetryController.refreshTelemetry();
         },
@@ -49,7 +52,7 @@ class _MuseumShellScreenState extends State<MuseumShellScreen> {
           NavigationDestination(
             icon: Icon(Icons.perm_media_outlined),
             selectedIcon: Icon(Icons.perm_media_rounded),
-            label: 'Varlık & Medya',
+            label: 'Laboratuvar',
           ),
         ],
       ),

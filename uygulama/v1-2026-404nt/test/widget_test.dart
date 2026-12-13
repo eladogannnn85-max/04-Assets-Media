@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dijital_muze/core/state/app_telemetry_controller.dart';
 import 'package:dijital_muze/core/utils/decode_calculator.dart';
-import 'package:dijital_muze/core/widgets/forensics_hud.dart';
 import 'package:dijital_muze/features/artwork_detail/screens/artwork_detail_screen.dart';
-import 'package:dijital_muze/features/artwork_detail/widgets/curator_notes_card.dart';
 import 'package:dijital_muze/features/gallery/models/artwork.dart';
 import 'package:dijital_muze/features/gallery/screens/museum_timeline_screen.dart';
+import 'package:dijital_muze/features/lab/screens/assets_media_lab_screen.dart';
 import 'package:dijital_muze/features/lab/widgets/asset_bundle_inspector_card.dart';
+import 'package:dijital_muze/features/lab/widgets/resolution_asset_card.dart';
 import 'package:dijital_muze/features/lab/widgets/image_loading_lab_card.dart';
 import 'package:dijital_muze/main.dart';
 
@@ -29,18 +29,20 @@ void main() {
         );
         expect(find.byType(NavigationBar), findsOneWidget);
         expect(find.text('Galeri'), findsOneWidget);
-        expect(find.text('Varlık & Medya'), findsOneWidget);
-
-        await tester.tap(find.text('Varlık & Medya'));
-        await tester.pump();
-        expect(find.text('VARLIK & MEDYA LABORATUVARI'), findsOneWidget);
         expect(
-          find.text('Çözünürlük Varyantları (DPR) & Paket Varlığı'),
-          findsOneWidget,
+          find.byType(AssetsMediaLabScreen, skipOffstage: false),
+          findsNothing,
         );
+        expect(find.text('Eseri keşfet'), findsOneWidget);
+        expect(find.text('Laboratuvar'), findsOneWidget);
+
+        await tester.tap(find.text('Laboratuvar'));
+        await tester.pump();
+        expect(find.byType(AssetsMediaLabScreen), findsOneWidget);
+        expect(find.text('Çözünürlük varyantları (DPR)'), findsOneWidget);
         expect(
-          find.text('Paket Bağımlılığı Varlığı (package: museum_assets)'),
-          findsOneWidget,
+          find.byType(ImageLoadingLabCard, skipOffstage: false),
+          findsNothing,
         );
       },
     );
@@ -80,60 +82,44 @@ void main() {
       expect(chronological.last.numericYear, equals(1906));
     });
 
-    test(
-      'AppTelemetryController Filtre, Favori, Sıralama ve Dekoder Sızıntısı',
-      () {
-        final controller = AppTelemetryController();
-        addTearDown(controller.dispose);
+    test('AppTelemetryController filtre, favori ve sıralama', () {
+      final controller = AppTelemetryController();
+      addTearDown(controller.dispose);
 
-        // Video donanım dekoder yaşam döngüsü
-        controller.registerVideoDecoderOpened();
-        expect(controller.activeHardwareDecoders, equals(1));
-        controller.registerVideoDecoderClosed(leaked: true);
-        expect(controller.activeHardwareDecoders, equals(0));
-        expect(controller.leakedGhostSessions, equals(1));
-        controller.resetLeakedSessions();
-        expect(controller.leakedGhostSessions, equals(0));
-
-        // Kategori, arama, sıralama ve favori filtreleri
-        controller.setSelectedCategory('Türk Sanatı');
-        expect(controller.filteredMasterpieces.length, equals(1));
-        expect(
-          controller.filteredMasterpieces.first.id,
-          equals('tortoise_trainer'),
-        );
-
-        controller.setSelectedCategory('Tümü');
-        controller.setSortOption(GallerySortOption.oldestFirst);
-        expect(controller.filteredMasterpieces.first.id, equals('venus_birth'));
-
-        controller.toggleFavorite('mona_lisa');
-        controller.setFavoritesOnly(true);
-        expect(controller.favoriteCount, equals(1));
-        expect(controller.filteredMasterpieces.single.id, equals('mona_lisa'));
-      },
-    );
-
-    testWidgets('ForensicsHud dinamik bellek barı ve metrik testi', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: ForensicsHud(
-              originalWidth: 3840,
-              originalHeight: 2560,
-              diskSizeMb: 3.8,
-              targetDecodeWidth: 540,
-              isOptimizedMode: true,
-            ),
-          ),
-        ),
+      // Kategori, arama, sıralama ve favori filtreleri
+      controller.setSelectedCategory('Türk Sanatı');
+      expect(controller.filteredMasterpieces.length, equals(1));
+      expect(
+        controller.filteredMasterpieces.first.id,
+        equals('tortoise_trainer'),
       );
 
-      expect(find.text('OPTİMİZE DECODE'), findsOneWidget);
-      expect(find.text('3.8 MB'), findsOneWidget);
-      expect(find.text('3840x2560'), findsOneWidget);
+      controller.setSelectedCategory('Tümü');
+      controller.setSortOption(GallerySortOption.oldestFirst);
+      expect(controller.filteredMasterpieces.first.id, equals('venus_birth'));
+
+      controller.toggleFavorite('mona_lisa');
+      controller.setFavoritesOnly(true);
+      expect(controller.favoriteCount, equals(1));
+      expect(controller.filteredMasterpieces.single.id, equals('mona_lisa'));
+    });
+
+    testWidgets('DPR 1.25 için Flutter seçtiği 2x dosyayı gösterir', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1.25;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.runAsync(
+        () => AssetManifest.loadFromAssetBundle(rootBundle),
+      );
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: ResolutionAssetCard())),
+      );
+      await tester.pump();
+      expect(
+        find.textContaining('assets/images/2.0x/museum_badge.png'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('MuseumTimelineScreen dönem filtreleme testi', (
@@ -156,51 +142,29 @@ void main() {
       expect(find.text('Venüs\'ün Doğuşu'), findsNothing);
     });
 
-    testWidgets(
-      'ArtworkDetailScreen müze künyesi, küratör durakları ve 3B mod testi',
-      (WidgetTester tester) async {
-        final telemetry = AppTelemetryController();
-        addTearDown(telemetry.dispose);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: ArtworkDetailScreen(
-              artwork: Artwork.sampleMasterpieces.first,
-              telemetryController: telemetry,
-            ),
-          ),
-        );
-        await tester.pump();
-
-        expect(find.text('Louvre Müzesi, Paris'), findsOneWidget);
-        expect(find.textContaining('Küratör Notları'), findsOneWidget);
-        expect(telemetry.activeHardwareDecoders, 0);
-        expect(find.text('3B Galeri Işığı'), findsOneWidget);
-
-        await tester.tap(find.text('3B Galeri Işığı'));
-        await tester.pump();
-        expect(find.textContaining('3B Galeri Perspektifi'), findsOneWidget);
-      },
-    );
-
-    testWidgets('CuratorNotesCard durak geçiş testi', (
-      WidgetTester tester,
+    testWidgets('Eser detayında video ve anlatım metni erişilebilir', (
+      tester,
     ) async {
+      final telemetry = AppTelemetryController();
+      addTearDown(telemetry.dispose);
+      final artwork = Artwork.sampleMasterpieces.first;
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: CuratorNotesCard(
-              artworkTitle: 'Mona Lisa',
-              stops: ['İlk durak notu', 'İkinci durak notu'],
-            ),
+        MaterialApp(
+          home: ArtworkDetailScreen(
+            artwork: artwork,
+            telemetryController: telemetry,
           ),
         ),
       );
 
-      expect(find.text('İlk durak notu'), findsOneWidget);
-      await tester.tap(find.text('Durak 2'));
+      expect(find.text('Louvre Müzesi, Paris'), findsOneWidget);
+      expect(find.text('Anlatımı izle'), findsOneWidget);
+      final transcript = find.text('Video anlatım metni');
+      await tester.ensureVisible(transcript);
+      await tester.tap(transcript);
       await tester.pump();
-      expect(find.text('İkinci durak notu'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text(artwork.videoTranscript), findsOneWidget);
     });
 
     test('Paketlenen eserlerin görsel meta verisi ve video dosyası', () async {
